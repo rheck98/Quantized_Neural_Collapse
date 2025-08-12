@@ -12,7 +12,6 @@ import argparse
 
 #Helper functions
 
-
 def normalized_matrix_comp(A: torch.Tensor, B: torch.Tensor ,norm="fro") -> float:
     '''Compares A/||A|| to B/||B|| in the ||.|| matrix norm'''
     A_norm=torch.norm(A, p=norm)
@@ -21,7 +20,8 @@ def normalized_matrix_comp(A: torch.Tensor, B: torch.Tensor ,norm="fro") -> floa
     B_normalized = B / (B_norm + 1e-12)
     return torch.norm(A_normalized-B_normalized, p=norm).item()
 
-def nc4_nearest_class_mean(features: torch.Tensor, class_means: torch.Tensor) -> torch.Tensor:
+def nn_predictor(features: torch.Tensor, class_means: torch.Tensor) -> torch.Tensor:
+    '''Predicts the output of features based on nearest neighbor rounding to class means'''
     features_exp = features.unsqueeze(1)          # [N, 1, D], needed for broadcast
     class_means_exp = class_means.unsqueeze(0)    # [1, C, D], needed for broadcast
     dists = torch.sum((features_exp - class_means_exp) ** 2, dim=2)  # [N, C]
@@ -123,7 +123,7 @@ def get_NC_statistics(model, dataloader, device):
         
         #NC4 measures how close the classifier is to nearest neighbor prediction
         
-        NN_predictions=nc4_nearest_class_mean(features, class_means) #[N] tensor containing the predictions of the model
+        NN_predictions=nn_predictor(features, class_means) #[N] tensor containing the nearest neighbor predictions
         
         agreement= (NN_predictions == model_preds)
         
