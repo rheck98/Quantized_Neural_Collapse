@@ -21,7 +21,9 @@ def normalized_matrix_comp(A: torch.Tensor, B: torch.Tensor ,norm="fro") -> floa
     return torch.norm(A_normalized-B_normalized, p=norm).item()
 
 def nn_predictor(features: torch.Tensor, class_means: torch.Tensor) -> torch.Tensor:
-    '''Predicts the output of features based on nearest neighbor rounding to class means'''
+    '''Predicts the output of features based on nearest neighbor rounding to class means
+       Note here that mapping the features via the final layer classifier is the same as
+       mapping the original data point via the model'''
     features_exp = features.unsqueeze(1)          # [N, 1, D], needed for broadcast
     class_means_exp = class_means.unsqueeze(0)    # [1, C, D], needed for broadcast
     dists = torch.sum((features_exp - class_means_exp) ** 2, dim=2)  # [N, C]
