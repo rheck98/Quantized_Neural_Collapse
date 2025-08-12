@@ -133,3 +133,5 @@ def get_NC_statistics(model, dataloader, device):
 
 
     #TODO: add a version that works for quantized structure as well--may not use wrapper
+    #When scaling up to use other models, may make sense to turn this into a class and pass the base model so that we can access the weights more easily
+
