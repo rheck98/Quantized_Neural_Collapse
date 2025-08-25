@@ -9,21 +9,19 @@ import numpy as np
 import wandb
 import time
 import argparse
-from data import DataLoaderManager
-#from nc_statistics import get_NC_statistics
-import yaml
-#Expected NC values
-class_num=10
-Expected_NC1=0.1
-Expected_NC2=-1/(class_num-1)
-Expected_NC3=1
 
-print("practice.py loaded")
+from data_loading import DataLoaderManager
+from nc_metrics import get_NC_statistics
+from model_wrappers import ModelWithFeatures, QATWrapper
+import yaml
+
+
 
 # Load the config
-with open("config.yaml", "r") as f:
-    config = yaml.safe_load(f)
-
+def load_config(path):
+    with open(path, "r") as f:
+        return yaml.safe_load(f)
+config = load_config("config.example.yaml")
 
 #Set up modifiable variables from the terminal
 parser = argparse.ArgumentParser(description="Train ResNet on CIFAR-10")
@@ -78,7 +76,7 @@ lr = args.lr   # you can grid-search in [1e-4, ~1.78]
 
 # ----- DataLoader (CIFAR-10) -----
 
-transform_train = transforms.Compose([
+'''transform_train = transforms.Compose([
     #transforms.RandomCrop(32, padding=4),
     #transforms.RandomHorizontalFlip(),
     transforms.ToTensor(),
@@ -98,8 +96,10 @@ train_loader = torch.utils.data.DataLoader(trainset, batch_size=batch_size, shuf
 testset = datasets.CIFAR10(root='./data', train=False, download=True, transform=transform_test)
 test_loader = torch.utils.data.DataLoader(testset, batch_size=100, shuffle=False, num_workers=2)'''
 dl_manager=DataLoaderManager(config=config)
-train_loader, test_loader = dl_manager.get_loaders()
+train_loader, test_loader = dl_manager.get_loaders()'''
 
+
+train_loader, test_loader = DataLoaderManager(config).get_loaders()
 
 # Experiment set-up
 epochs = args.epochs
@@ -107,7 +107,7 @@ normalize_features = True  # Seems that this is always beneficial, makes results
 #relu_before_penultimate = True  # This also encourages NC to emerge--don't touch it
 project_name = "ResNet20_on_CIFAR"
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-print(device)
+
 
 
 # ====== MODEL ======
