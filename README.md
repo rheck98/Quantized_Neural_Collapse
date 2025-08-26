@@ -31,6 +31,8 @@ The repository contains an example config file (config.example.yaml) which shows
 python train_model.py --config "path/to/config.yaml"
 ```
 
+## Overview of Files
+
 
 
 
