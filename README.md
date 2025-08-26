@@ -15,6 +15,22 @@ Clone the repository and navigate into it:
 ```bash
 git clone https://github.com/aielte-research/Quantized_Neural_Collapse.git
 cd Quantized_Neural_Collapse
+```
+
+All required packages can be installed via the requirements.txt file (the following snippet is for a virtual environment)
+
+```bash
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+The repository contains an example config file (config.example.yaml) which shows the structure of a config file for this repository, along with some suggestions/hints if modifying different aspects. To run the code with a given config.yaml file:
+
+```bash
+python train_model.py --config "path/to/config.yaml"
+```
+
 
 
 
