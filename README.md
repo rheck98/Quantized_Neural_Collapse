@@ -8,11 +8,13 @@ Capabilities:
 *Epoch by epoch tracking of Neural Collapse metrics 1-4, plus a custom model wrapper that extracts the feature layer separately for further geometric analysis
 
 
-# Installation
+## Installation
 
-<pre> ```bash git clone https://github.com/aielte-research/Quantized_Neural_Collapse.git
-  
-  cd Quantized_Neural_Collapse``` </pre>
+Clone the repository and navigate into it:
+
+```bash
+git clone https://github.com/aielte-research/Quantized_Neural_Collapse.git
+cd Quantized_Neural_Collapse
 
 
 
