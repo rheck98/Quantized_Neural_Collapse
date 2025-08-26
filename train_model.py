@@ -14,9 +14,15 @@ from torch.utils.data import DataLoader
 import wandb
 import yaml
 
-config = load_config("config.example.yaml")
-device = torch.device("cuda:2" if torch.cuda.is_available() else "cpu")
 
+
+# --------- Load config file from passed argument
+parser = argparse.ArgumentParser(description="Train a model with a config file")
+parser.add_argument('--config', type=str, default='config.example.yaml', help='Path to the YAML config file')
+args = parser.parse_args()
+
+config = load_config(args.config)
+device = torch.device("cuda:2" if torch.cuda.is_available() else "cpu")
 
 #-------- Load data -----------
 train_loader, test_loader = DataLoaderManager(config).get_loaders()
@@ -24,7 +30,6 @@ train_loader, test_loader = DataLoaderManager(config).get_loaders()
 # ------- Load model with features and QAT, if selected ------------
 model = load_model_from_config(config)
 model.to(device)
-
 
 # ------Training Set-Up ---------
 loss_fn = get_loss_function(config)
@@ -54,16 +59,14 @@ def main():
             total_loss += loss.item()
             total_batches += 1
         avg_loss = total_loss / total_batches
-
         lr_scheduler.step()
-
+        #Collect NC statistics each epoch and log to wandb
         metrics = get_NC_statistics(model, train_loader, device)
         metrics["train_loss"]=avg_loss
         wandb.log(metrics, step = ep)
         print(f"{ep} done")
     end_time = time.time()
     total_time = end_time - start_time
-
     wandb.log({"Training Stats / total_training_time_sec": total_time})
     wandb.finish()
 
