@@ -13,8 +13,9 @@ import argparse
 from data_loading import DataLoaderManager
 from nc_metrics import get_NC_statistics
 from model_wrappers import ModelWithFeatures, QATWrapper
+from models import load_model_from_config
 import yaml
-
+from qat import MinMaxObserver
 
 
 # Load the config
@@ -42,31 +43,6 @@ print(f"Running with QAT={args.use_QAT}, epochs={args.epochs}, lr={args.lr}")
 
 #We want to be able to grab the penultimate features from ANY model--this allows us to do that
 
-class ModelWithFeatures(nn.Module):
-    def __init__(self, base_model):
-        super().__init__()
-        self.base_model = base_model
-
-        old_fc = self.base_model.fc
-        in_features, out_features = old_fc.in_features, old_fc.out_features
-
-        # Rebuild the fc without bias
-        new_fc = nn.Linear(in_features, out_features, bias=False)
-        new_fc.weight.data.copy_(old_fc.weight.data)  # copy weights
-        self.base_model.fc = new_fc
-
-    def forward(self, x):
-        x = self.base_model.conv1(x)
-        x = self.base_model.layer1(x)
-        x = self.base_model.layer2(x)
-        x = self.base_model.layer3(x)
-        x = self.base_model.avgpool(x)
-        penultimate = torch.flatten(x, 1)
-
-        relu_penultimate = torch.relu(penultimate)
-        logits = self.base_model.fc(relu_penultimate)
-        return logits, penultimate
-
 
 # ----- Training Hyperparameters -----
 batch_size = 120
@@ -90,11 +66,11 @@ transform_test = transforms.Compose([
                          (0.2023, 0.1994, 0.2010)),
 ])
 
-'''trainset = datasets.CIFAR10(root='./data', train=True, download=True, transform=transform_train)
+trainset = datasets.CIFAR10(root='./data', train=True, download=True, transform=transform_train)
 train_loader = torch.utils.data.DataLoader(trainset, batch_size=batch_size, shuffle=True, num_workers=2)
 
 testset = datasets.CIFAR10(root='./data', train=False, download=True, transform=transform_test)
-test_loader = torch.utils.data.DataLoader(testset, batch_size=100, shuffle=False, num_workers=2)'''
+test_loader = torch.utils.data.DataLoader(testset, batch_size=100, shuffle=False, num_workers=2)
 dl_manager=DataLoaderManager(config=config)
 train_loader, test_loader = dl_manager.get_loaders()'''
 
@@ -106,19 +82,17 @@ epochs = args.epochs
 normalize_features = True  # Seems that this is always beneficial, makes results much more interpretable
 #relu_before_penultimate = True  # This also encourages NC to emerge--don't touch it
 project_name = "ResNet20_on_CIFAR"
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+device = torch.device('cuda:3' if torch.cuda.is_available() else 'cpu')
 
 
 
 # ====== MODEL ======
-base_model = torch.hub.load("chenyaofo/pytorch-cifar-models", "cifar10_resnet20", pretrained=False)
-model=ModelWithFeatures(base_model=base_model)
+'''base_model = torch.hub.load("chenyaofo/pytorch-cifar-models", "cifar10_resnet20", pretrained=False)
+model_w_features=ModelWithFeatures(base_model=base_model)'''
+model = load_model_from_config(config)
+#model=QATWrapper(observer=MinMaxObserver, base_model=model_w_features)
 model.to(device)
 
-# ====== QAT PREP ======
-if args.use_QAT:
-    model.qconfig = quant.get_default_qat_qconfig('fbgemm')
-    quant.prepare_qat(model, inplace=True)
 
 # ====== TRAIN ======
 loss_fn = nn.CrossEntropyLoss()
@@ -141,73 +115,6 @@ lr_scheduler = optim.lr_scheduler.CosineAnnealingLR(
     eta_min=1e-5  # final LR (small, not exactly 0)
 )
 
-def compute_nc_metrics_torch(model, dataloader, device, normalize_feats=True):
-    model.eval()
-    features, labels = [], []
-
-    with torch.no_grad():
-        for x, y in dataloader:
-            x, y = x.to(device), y.to(device)
-            _, feats = model(x)   # assumes your forward returns (logits, feats)
-            features.append(feats)
-            labels.append(y)
-
-    features = torch.cat(features, dim=0)  # [N, D] -- each row of this tensor corresponds to a sample from the batch
-    labels = torch.cat(labels, dim=0)      # [N] -- each row is a label for the corresponding sample
-    num_classes = len(labels.unique()) 
-
-    # ---- NC1 ----
-    # Use raw (unnormalized) features for scatter computation
-    feats_for_nc1 = features.clone()
-    num_samples=feats_for_nc1.size(0)
-    # Within-class scatter Sw
-    Sw = torch.zeros((feats_for_nc1.size(1), feats_for_nc1.size(1)), device=device)
-    class_means = []
-    for c in range(num_classes):
-        class_feats = feats_for_nc1[labels == c]
-        mean_c = class_feats.mean(dim=0, keepdim=True)
-        class_means.append(mean_c.squeeze(0))
-        diff = class_feats - mean_c
-        Sw += diff.T @ diff
-    Sw /= num_samples
-
-    # Between-class scatter Sb
-    overall_mean = feats_for_nc1.mean(dim=0, keepdim=True)
-    Sb = torch.zeros_like(Sw)
-    for c in range(num_classes):
-        class_feats = feats_for_nc1[labels == c]
-        mean_c = class_means[c].unsqueeze(0)
-        diff = mean_c - overall_mean
-        Sb += class_feats.size(0) * (diff.T @ diff)
-    Sb /= feats_for_nc1.size(0)
-
-    NC1 = torch.trace(Sw) / (torch.trace(Sb) + 1e-8)
-
-    # ---- NC2 ---- For NC2 and 3 we need to center the averages
-    class_means = torch.stack(class_means)  # [C, D]
-    global_mean = class_means.mean(dim=0, keepdim=True)  # shape [1, D]
-    centered_class_means=class_means-global_mean
-    normed_centered_means = centered_class_means / (centered_class_means.norm(dim=1, keepdim=True) + 1e-8)
-    
-
-    cosine_matrix = normed_centered_means @ normed_centered_means.T  # [C, C]
-    offdiag_mask = ~torch.eye(num_classes, dtype=torch.bool, device=device)
-    NC2_cosine = cosine_matrix[offdiag_mask].mean()
-
-    # ---- NC3 ----
-    # Align class means with classifier weights
-    try:
-        fc_weights = model.base_model.fc.weight  # if using wrapper
-    except AttributeError:
-        fc_weights = model.fc.weight  # fallback
-
-    normed_weights = fc_weights / (fc_weights.norm(dim=1, keepdim=True) + 1e-8)
-    NC3_cosines = torch.sum(normed_weights * normed_centered_means, dim=1)
-    NC3_alignment = NC3_cosines.mean()
-
-
-
-    return [{"Neural Collapse / NC1_Variance_Collapse": NC1.item(), "Neural Collapse / NC1_Expected": Expected_NC1}, {"Neural Collapse / NC2_mean_angle": NC2_cosine.item(), "Neural Collapse / Expected NC2": Expected_NC2}, {"Neural Collapse / NC3_alignment": NC3_alignment.item(), "Neural Collapse / Expected NC3": Expected_NC3}]
 
 
 
@@ -231,10 +138,9 @@ def main():
 
         lr_scheduler.step()
 
-        metrics = compute_nc_metrics_torch(model, train_loader, device, normalize_feats=normalize_features)
-        metrics.append({"Training Stats / train_loss": avg_loss})
-        for stat in metrics:
-            wandb.log(stat, step=ep)
+        metrics = get_NC_statistics(model, train_loader, device)
+        metrics["train_loss"]=avg_loss
+        wandb.log(metrics, step = ep)
         print(f"{ep} done")
     end_time = time.time()
     total_time = end_time - start_time
