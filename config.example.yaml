@@ -30,7 +30,7 @@ dataset:
 # ---------- For loading models --supports torchvision, torchhub, and custom models -----------
 model:
   type: "torchhub"           # options: "torchvision", "torchhub", "custom"           # model name (for torchvision or torchhub)
-  pretrained: false          # load pretrained weights
+  pretrained: false         # load pretrained weights
   
   torchvision:
     name: "resnet18"
@@ -51,9 +51,10 @@ qat:
   apply_qat: true
   observer: "MinMaxObserver" #name of a class as a string
   num_bits: 4
-  weights_only: false
+  weights_only: true
 #May want to add option to do this only as fine tuning--currently can be done by setting pretrained=True
 #Later could add option to turn on after X epochs
+#Or do PTQ on pre-trained weights and then train
 
 # -------------- Training settings ---------------
 

@@ -89,12 +89,11 @@ def get_wandb_names(cfg):
     qat_enabled = cfg.get('qat', {}).get('apply_qat', False)
     if qat_enabled:
         num_bits = cfg['qat']["num_bits"]
-        pretrained = "_pretrained" if cfg['model']['pretrained'] else ""
         weights_only = "_weights_only" if cfg['qat']['weights_only'] else ""
-        qat_str = f"QAT_{num_bits}bits{pretrained}{weights_only}"
+        qat_str = f"QAT_{num_bits}bits{weights_only}"
     else:
         qat_str = "NoQAT"
-
+    pretrained = "_pretrained" if cfg['model']['pretrained'] else ""
 
     # Get optimizer name
     optimizer_name = cfg['training']['optimizer']['name']
@@ -102,7 +101,7 @@ def get_wandb_names(cfg):
     # Get learning rate safely (fallback if missing)
     lr = cfg['training']['optimizer'].get('params', {}).get('lr', 'unknownLR')
 
-    run_name = f"{optimizer_name}_lr{lr}_{qat_str}"
+    run_name = f"{optimizer_name}_lr{lr}_{qat_str}{pretrained}"
 
     return project_name, run_name 
 

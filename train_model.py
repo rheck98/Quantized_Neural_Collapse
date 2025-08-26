@@ -15,7 +15,7 @@ import wandb
 import yaml
 
 config = load_config("config.example.yaml")
-device = torch.device("cuda:2" if torch.cuda.is_available() else "cpu")
+device = torch.device("cuda:7" if torch.cuda.is_available() else "cpu")
 
 
 #-------- Load data -----------
