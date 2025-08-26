@@ -1,0 +1,80 @@
+dataset:
+  active: "package"   # <<< change this to "csv" or "imagefolder"
+
+  options:
+    package:
+      class: "torchvision.datasets.CIFAR10"
+      args:
+        root: "./data"
+        download: true
+        transform:
+          - "torchvision.transforms.ToTensor()"
+
+    csv:
+      args:
+        file_path: "./local_data/mydata.csv"
+        train_test_split: 0.8
+
+    imagefolder:
+      args:
+        root: "./images"
+        transform:
+          - "torchvision.transforms.Resize((128,128))"
+          - "torchvision.transforms.ToTensor()"
+
+  loader:
+    batch_size: 128
+    num_workers: 4
+    shuffle: true
+
+# ---------- For loading models --supports torchvision, torchhub, and custom models -----------
+model:
+  type: "torchhub"           # options: "torchvision", "torchhub", "custom"           # model name (for torchvision or torchhub)
+  pretrained: false          # load pretrained weights
+  
+  torchvision:
+    name: "resnet18"
+
+
+  # For torchhub (only needed if type == "torchhub")
+  torchhub:
+    name: "cifar10_resnet20"
+    repo: "chenyaofo/pytorch-cifar-models"
+
+  # For custom models (only if type == "custom")
+  custom:
+    path: "my_models.resnet_custom.ResNet20"
+
+
+# ------- These are the QAT settings: whether to apply, and how --------
+qat:
+  apply_qat: true
+  observer: "MinMaxObserver" #name of a class as a string
+  num_bits: 4
+  weights_only: false
+#May want to add option to do this only as fine tuning--currently can be done by setting pretrained=True
+#Later could add option to turn on after X epochs
+
+# -------------- Training settings ---------------
+
+training:
+  epochs: 600
+
+  loss_function:
+    name: "CrossEntropyLoss" #name of python module as string
+
+
+  optimizer:
+    name: "SGD"
+    params:
+      lr: 0.001
+      momentum: 0.9
+      weight_decay: 0.0005
+
+  scheduler:
+    name: "MultiStepLR"
+    params:
+      milestones: [120,240,360]
+      gamma: 0.1
+
+  

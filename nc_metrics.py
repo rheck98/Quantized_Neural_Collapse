@@ -111,12 +111,11 @@ def get_NC_statistics(model, dataloader, device):
         #We can now calculate NC2, which measures convergence of the Gram matrix to the ETF in the Frobenius norm
         NC2=normalized_matrix_comp(G, ETF_target)
         
-        
         #For NC3 and NC4 we need the weights for the classifier 
         try:
-            fc_weights = model.base_model.fc.weight  # assumes using wrapper; this is a [K,D]
+            fc_weights = model.classifier.weight  # assumes using ModelWithFeatures wrapper
         except AttributeError:
-            return "fc_weights not found: model.base_model.fc.weight does not exist. Only ResNet models supported!"
+            raise RuntimeError("classifier weights not found: model.classifier.weight does not exist. Did you forget to wrap the model with ModelWithFeatures?")
         
         #For NC3 we need to classify the (normalized, centered) class means and compare to the simplex 
         means_classified=fc_weights @ normalized_class_means.T
