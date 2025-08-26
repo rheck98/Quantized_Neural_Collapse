@@ -2,6 +2,7 @@ import importlib
 import pandas as pd
 import torch
 from torch.utils.data import DataLoader, TensorDataset, random_split
+import torchvision
 import torchvision.transforms as transforms
 from torchvision.datasets import ImageFolder
 

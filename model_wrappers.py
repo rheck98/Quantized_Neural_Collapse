@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
-from qat import FakeQuantSTE
+from qat import FakeQuantSTE, MinMaxObserver
+
 
 
 '''
@@ -20,7 +21,6 @@ class ModelWithFeatures(nn.Module):
         '''
         super().__init__()
         self.base_model = base_model
-
         #check that the classifier is correctly identified for the model
         if not hasattr(self.base_model, classifier_name):
             raise ValueError(f"Base model does not have a layer named {classifier_name}")
@@ -67,7 +67,7 @@ class QATWrapper(nn.Module):
         self.num_bits = num_bits
         self.weights_only = weights_only
         self.insert_fake_quant() #automatically inserts all of the necessary fake quant modules
-
+        self.classifier = self.model.classifier
 
 
     def insert_fake_quant(self):
@@ -86,22 +86,25 @@ class QATWrapper(nn.Module):
 
                 #define the wrapped version of the forward for the given module
                 def wrapped_forward(x, original_forward=original_forward, module=module):
-                    #Quantize weights
-                    quantized_weights=module.fake_quant_weights(module.weight) #quantize the weight tensor
-                    original_weights=module.weight #store original weights
-                    module.weight = quantized_weights
+                    # Quantize weights
+                    quantized_weights = module.fake_quant_weights(module.weight)  # quantize the weight tensor
 
-                    #run the forward with the quantized weights
-                    x=original_forward(x)
+                    # Save original weights' values (not the object)
+                    original_weight_data = module.weight.data.clone()
 
-                    #Restore the original weights
-                    module.weight = original_weights
+                    # Update the parameter values in-place
+                    module.weight.data = quantized_weights.data  # in-place value update
 
-                    #Quantize output activation, if option selected
-                    if module.fake_quant_activations:
-                        x = module.fake_quant_activations(x) #quantize the activations
-                    
+                    x = original_forward(x)  # run forward with quantized weights
+
+                    # Restore original weight values in-place
+                    module.weight.data = original_weight_data 
+
+                    # Optional activation quantization
+                    if hasattr(module, "fake_quant_activations") and module.fake_quant_activations:
+                        x = module.fake_quant_activations(x)
                     return x
+
 
                 module.forward = wrapped_forward #update the forward for the given module
 

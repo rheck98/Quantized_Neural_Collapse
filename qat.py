@@ -54,10 +54,7 @@ class MinMaxObserver(nn.Module):
         self.per_channel = per_channel
         self.num_bits = num_bits
         self.ch_axis = ch_axis
-        #min_val, max_val are placeholders until we have the size of the desired tensor
-        #these will be updated on the first forward call
-        self.min_val = None
-        self.max_val = None
+        self.buffers_initialized = False #this will be updated on the first forward call
 
 
         #constants, fixed throughout--quantization range
@@ -90,8 +87,9 @@ class MinMaxObserver(nn.Module):
         Observes the current tensor, compares minimum/maximum value in the tensor to the
         current minimum/maximum observed value and updates if needed
         '''
-        if self.min_val is None or self.max_val is None:
+        if not self.buffers_initialized:
             self._init_buffers(x) #this will be run at the first step
+            self.buffers_initialized = True
         if self.per_channel: #for weights typically
             #identify all axes *except* for channel axis
             reduce_axes=[i for i in range(x.ndim) if i!= self.ch_axis]
