@@ -5,6 +5,7 @@ from model_wrappers import ModelWithFeatures, QATWrapper
 from model_loading import load_model_from_config
 from qat import MinMaxObserver
 
+import os
 import time
 import torch
 import torch.nn as nn
@@ -13,16 +14,19 @@ import torchvision
 from torch.utils.data import DataLoader
 import wandb
 import yaml
+import argparse
 
 
 
 # --------- Load config file from passed argument
 parser = argparse.ArgumentParser(description="Train a model with a config file")
-parser.add_argument('--config', type=str, default='config.example.yaml', help='Path to the YAML config file')
+parser.add_argument('--config', type=str, default='config.example.yaml', help='Name of YAML config file, in configs directory')
 args = parser.parse_args()
 
-config = load_config(args.config)
-device = torch.device("cuda:2" if torch.cuda.is_available() else "cpu")
+config_file = args.config 
+config_path = os.path.join('configs', args.config)
+config = load_config(config_path)
+device = torch.device("cuda:6" if torch.cuda.is_available() else "cpu")
 
 #-------- Load data -----------
 train_loader, test_loader = DataLoaderManager(config).get_loaders()
@@ -43,7 +47,7 @@ project_name , run_name = get_wandb_names(config)
 def main():
     start_time = time.time() #we will time the full training
     config_artifact = wandb.Artifact("config_file", type="config")
-    config_artifact.add_file("config.example.yaml")
+    config_artifact.add_file(os.path.join(config_path))
     wandb.log_artifact(config_artifact) 
     for ep in range(1, epochs + 1):
         model.train()
