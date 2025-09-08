@@ -25,10 +25,10 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-The repository contains an example config file (config.example.yaml) which shows the structure of a config file for this repository, along with some suggestions/hints if modifying different aspects. To run the code with a given config.yaml file:
+The repository contains an example config file (config.example.yaml) which shows the structure of a config file for this repository, along with some suggestions/hints if modifying different aspects. To run the code with a given config.yaml file (note that this assumes that the file is in the configs/ folder!):
 
 ```bash
-python train_model.py --config "path/to/config.yaml"
+python train_model.py --config "config.yaml"
 ```
 
 ## Overview of Files
