@@ -1,10 +1,10 @@
 # Quantized_Neural_Collapse
 
-This repository contains a modularized code base for examining the neural collapse phenomenon in parallel with quantization-aware training. **The current version is primarily compatible with ResNet style networks, but this will be expanded ASAP!** Logging is done via weights and biases, and experiments are controlled from a config file. The neural collapse and quantization pieces are separate and therefore can also be analyzed separately.
+This repository contains a modularized code base for examining the neural collapse phenomenon in parallel with quantization-aware training. **The current version is primarily compatible with ResNet style networks, but the code is modular enough that this can be generalized!** Logging is done via weights and biases, and experiments are controlled from a config file. The neural collapse and quantization pieces are separate and therefore can also be analyzed separately.
 
 Capabilities:
 
-*Quantization-Aware Training (fake quantization in the forward pass, straight through estimator (STE) in the backwards pass) supported for any number of bits.
+*Quantization-Aware Training (fake quantization in the forward pass, straight through estimator (STE) in the backwards pass) supported for any number of bits. This is a major advantage over built-in quantization in PyTorch, which only supports 8 bits.
 
 *Flexibility in type of quantization: weights-only vs activations also, mixed-precision
 
